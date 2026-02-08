@@ -12,12 +12,8 @@ namespace MyProject.Controllers
     [ApiController]
     public class AccountsController : BaseApiController
     {
-        private readonly AppDbContext _context;
+        public AccountsController(AppDbContext context) : base(context) { }
 
-        public AccountsController(AppDbContext context)
-        {
-            _context = context;
-        }
 
         // GET: api/Accounts
         [HttpGet]

@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using MyProject.Data;
 using MyProject.Models;
 using MyProject.DTOs;
-using Microsoft.AspNetCore.Authorization;
+using MyProject.DTO_Response;
 
 namespace MyProject.Controllers
 {
@@ -16,16 +16,10 @@ namespace MyProject.Controllers
     [ApiController]
     public class IncomesController : BaseApiController
     {
-        private readonly AppDbContext _context;
+        public IncomesController(AppDbContext context) : base(context) { }
 
-        public IncomesController(AppDbContext context)
-        {
-            _context = context;
-        }
-
-        // GET: api/Incomes
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<Income>>> GetIncomes()
+        public async Task<ActionResult<IEnumerable<IncomeResponseDto>>> GetIncomes()
         {
 
             var incomes = await _context.Income
@@ -33,6 +27,15 @@ namespace MyProject.Controllers
                 .Include(i => i.Category)
                 .Include(i => i.Account)
                 .OrderByDescending(i => i.DateReceived)
+                .Select(i => new IncomeResponseDto
+                {
+                    Id = i.Id,
+                    Source = i.Source,
+                    Amount = i.Amount,
+                    DateReceived = i.DateReceived,
+                    CategoryName = i.Category!.Name,
+                    AccountName = i.Account!.Name
+                })
                 .ToListAsync();
 
             return Ok(incomes);
@@ -40,13 +43,23 @@ namespace MyProject.Controllers
 
         // GET: api/Incomes/5
         [HttpGet("{id}")]
-        public async Task<ActionResult<Income>> GetIncome(int id)
+        public async Task<ActionResult<IncomeResponseDto>> GetIncome(int id)
         {
 
             var income = await _context.Income
                 .Include(i => i.Category)
                 .Include(i => i.Account)
-                .FirstOrDefaultAsync(i => i.Id == id && i.UserId == UserId);
+                .Where(i => i.Id == id && i.UserId == UserId)
+                .Select(i => new IncomeResponseDto
+                {
+                    Id = i.Id,
+                    Source = i.Source,
+                    Amount = i.Amount,
+                    DateReceived = i.DateReceived,
+                    CategoryName = i.Category!.Name,
+                    AccountName = i.Account!.Name
+                })
+                .FirstOrDefaultAsync();
 
             if (income == null)
                 return NotFound();
@@ -56,26 +69,24 @@ namespace MyProject.Controllers
 
         // POST: api/Incomes
         [HttpPost]
-        public async Task<ActionResult<Income>> PostIncome(IncomeDto dto)
+        public async Task<ActionResult<IncomeResponseDto>> PostIncome(IncomeDto dto)
         {
 
-            // Validate foreign keys (user-scoped)
+            if (dto.CategoryId == null)
+                dto.CategoryId = await GetDefaultCategoryIdAsync("Income", "Salary");
+
+            if (dto.AccountId == null)
+                dto.AccountId = await GetDefaultAccountIdAsync();
+
             bool categoryExists = await _context.Categories
-                .AnyAsync(c => c.Id == dto.CategoryId && c.UserId == UserId);
+                .AnyAsync(c => c.Id == dto.CategoryId && c.UserId == UserId && c.Type == "Income");
 
             bool accountExists = await _context.Accounts
                 .AnyAsync(a => a.Id == dto.AccountId && a.UserId == UserId);
 
-            var category = await _context.Categories
-                .FirstOrDefaultAsync(c => c.Id == dto.CategoryId && c.UserId == UserId);
-
-            if (category == null)
-                return BadRequest("Invalid category.");
-
-            // Check if the category is actually an Income type
-            if (category.Type != "Income")
-                return BadRequest("Selected category is not an Income category.");
-
+            if (!categoryExists || !accountExists)
+                return BadRequest("Invalid category or account.");
+                
             var income = new Income
             {
                 Source = dto.Source,
@@ -90,9 +101,19 @@ namespace MyProject.Controllers
             await _context.SaveChangesAsync();
 
             var createdIncome = await _context.Income
-            .Include(e => e.Category)
-            .Include(e => e.Account)
-            .FirstAsync(e => e.Id == income.Id);
+                .Include(i => i.Category)
+                .Include(i => i.Account)
+                .Where(i => i.Id == income.Id)
+                .Select(i => new IncomeResponseDto
+                {
+                    Id = i.Id,
+                    Source = i.Source,
+                    Amount = i.Amount,
+                    DateReceived = i.DateReceived,
+                    CategoryName = i.Category!.Name,
+                    AccountName = i.Account!.Name
+                })
+                .FirstAsync();
 
             return CreatedAtAction(
                 nameof(GetIncome),

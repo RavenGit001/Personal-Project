@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using MyProject.Data;
 using MyProject.Models;
 using MyProject.DTOs;
-using Microsoft.AspNetCore.Authorization;
+using MyProject.DTO_Response;
 
 namespace MyProject.Controllers
 {
@@ -16,34 +16,48 @@ namespace MyProject.Controllers
     [ApiController]
     public class ExpensesController : BaseApiController
     {
-        private readonly AppDbContext _context;
-
-        public ExpensesController(AppDbContext context)
-        {
-            _context = context;
-        }
+        public ExpensesController(AppDbContext context) : base(context) { }
 
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<Expenses>>> GetExpenses()
+        public async Task<ActionResult<IEnumerable<ExpenseResponseDto>>> GetExpenses()
         {
             var expenses = await _context.Expenses
                 .Where(e => e.UserId == UserId)
                 .Include(e => e.Category)
                 .Include(e => e.Account)
                 .OrderByDescending(e => e.DateIncurred)
+                .Select(e => new ExpenseResponseDto
+                {
+                    Id = e.Id,
+                    Description = e.Description,
+                    Amount = e.Amount,
+                    DateIncurred = e.DateIncurred,
+                    CategoryName = e.Category!.Name,
+                    AccountName = e.Account!.Name
+                })
                 .ToListAsync();
 
             return Ok(expenses);
         }
 
         [HttpGet("{id}")]
-        public async Task<ActionResult<Expenses>> GetExpense(int id)
+        public async Task<ActionResult<ExpenseResponseDto>> GetExpense(int id)
         {
 
             var expense = await _context.Expenses
                 .Include(e => e.Category)
                 .Include(e => e.Account)
-                .FirstOrDefaultAsync(e => e.Id == id && e.UserId == UserId);
+                .Where(e => e.Id == id && e.UserId == UserId)
+                .Select(e => new ExpenseResponseDto
+                {
+                    Id = e.Id,
+                    Description = e.Description,
+                    Amount = e.Amount,
+                    DateIncurred = e.DateIncurred,
+                    CategoryName = e.Category!.Name,
+                    AccountName = e.Account!.Name
+                })
+                .FirstOrDefaultAsync();
 
             if (expense == null)
                 return NotFound();
@@ -53,8 +67,14 @@ namespace MyProject.Controllers
 
   
         [HttpPost]
-        public async Task<ActionResult<Expenses>> PostExpense(ExpensesDto dto)
+        public async Task<ActionResult<ExpenseResponseDto>> PostExpense(ExpensesDto dto)
         {
+            if (dto.CategoryId == null)
+                dto.CategoryId = await GetDefaultCategoryIdAsync("Expenses","Other");
+
+            if (dto.AccountId == null)
+                dto.AccountId = await GetDefaultAccountIdAsync();
+
             bool categoryExists = await _context.Categories
                 .AnyAsync(c => c.Id == dto.CategoryId && c.UserId == UserId);
 
@@ -78,9 +98,19 @@ namespace MyProject.Controllers
             await _context.SaveChangesAsync();
 
             var createdExpense = await _context.Expenses
-            .Include(e => e.Category)
-            .Include(e => e.Account)
-            .FirstAsync(e => e.Id == expense.Id);
+                .Include(e => e.Category)
+                .Include(e => e.Account)
+                .Where(e => e.Id == expense.Id)
+                .Select(e => new ExpenseResponseDto
+                {
+                    Id = e.Id,
+                    Description = e.Description,
+                    Amount = e.Amount,
+                    DateIncurred = e.DateIncurred,
+                    CategoryName = e.Category!.Name,
+                    AccountName = e.Account!.Name
+                })
+                .FirstAsync();
 
             return CreatedAtAction(
                 nameof(GetExpense),

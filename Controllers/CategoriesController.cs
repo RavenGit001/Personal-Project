@@ -11,12 +11,8 @@ namespace MyProject.Controllers
     [ApiController]
     public class CategoriesController : BaseApiController
     {
-        private readonly AppDbContext _context;
+        public CategoriesController(AppDbContext context) : base(context) { }
 
-        public CategoriesController(AppDbContext context)
-        {
-            _context = context;
-        }
 
         // GET: api/Categories
         [HttpGet]
