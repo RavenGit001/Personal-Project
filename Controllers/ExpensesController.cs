@@ -23,11 +23,9 @@ namespace MyProject.Controllers
         {
             var expenses = await _context.Expenses
                 .Where(e => e.UserId == UserId)
-                .Include(e => e.Category)
-                .Include(e => e.Account)
                 .OrderByDescending(e => e.DateIncurred)
                 .Select(e => new ExpenseResponseDto
-                {
+                {   
                     Id = e.Id,
                     Description = e.Description,
                     Amount = e.Amount,
@@ -45,8 +43,6 @@ namespace MyProject.Controllers
         {
 
             var expense = await _context.Expenses
-                .Include(e => e.Category)
-                .Include(e => e.Account)
                 .Where(e => e.Id == id && e.UserId == UserId)
                 .Select(e => new ExpenseResponseDto
                 {

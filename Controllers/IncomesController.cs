@@ -24,8 +24,6 @@ namespace MyProject.Controllers
 
             var incomes = await _context.Income
                 .Where(i => i.UserId == UserId)
-                .Include(i => i.Category)
-                .Include(i => i.Account)
                 .OrderByDescending(i => i.DateReceived)
                 .Select(i => new IncomeResponseDto
                 {
@@ -47,8 +45,6 @@ namespace MyProject.Controllers
         {
 
             var income = await _context.Income
-                .Include(i => i.Category)
-                .Include(i => i.Account)
                 .Where(i => i.Id == id && i.UserId == UserId)
                 .Select(i => new IncomeResponseDto
                 {
